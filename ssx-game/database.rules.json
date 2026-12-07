@@ -1,0 +1,101 @@
+{
+  "rules": {
+    "games": {
+      "$code": {
+        "meta": {
+          ".read": "auth != null",
+          "teacher": {
+            ".write": "auth != null && newData.val() === auth.uid && (!data.exists() || data.val() === auth.uid || (root.child('claims/' + $code + '/' + auth.uid).exists() && root.child('keys/' + $code + '/' + root.child('claims/' + $code + '/' + auth.uid).val()).exists()))"
+          },
+          "created": {
+            ".write": "auth != null && !data.exists() && root.child('games/' + $code + '/meta/teacher').val() === auth.uid"
+          }
+        },
+        "public": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid"
+        },
+        "private": {
+          ".read": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid",
+          ".write": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid"
+        },
+        "players": {
+          ".read": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid",
+          ".write": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid"
+          }
+        },
+        "joins": {
+          ".read": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid",
+          ".write": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('games/' + $code + '/meta/teacher').exists()",
+            ".validate": "newData.hasChildren(['first', 'initial', 'pin']) && newData.child('first').isString() && newData.child('first').val().length <= 20 && newData.child('initial').isString() && newData.child('initial').val().length <= 2 && newData.child('pin').isString() && newData.child('pin').val().length === 4"
+          }
+        },
+        "orders": {
+          ".read": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid",
+          ".write": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid",
+          "$round": {
+            "$uid": {
+              "$oid": {
+                ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('games/' + $code + '/players/' + auth.uid).exists() && root.child('games/' + $code + '/public/phase').val() === 'trading' && root.child('games/' + $code + '/public/roundId').val() === $round && now <= root.child('games/' + $code + '/public/tradeEndsAt').val() + 2000",
+                ".validate": "newData.hasChildren(['ind', 'qty']) && newData.child('ind').isString() && newData.child('qty').isNumber()"
+              }
+            }
+          }
+        },
+        "predictions": {
+          ".read": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid",
+          ".write": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid",
+          "$round": {
+            "$uid": {
+              ".read": "auth != null && auth.uid === $uid",
+              ".write": "auth != null && auth.uid === $uid && root.child('games/' + $code + '/public/phase').val() === 'trading' && root.child('games/' + $code + '/public/roundId').val() === $round",
+              ".validate": "newData.isString() && newData.val().length <= 10"
+            }
+          }
+        },
+        "journal": {
+          ".read": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid",
+          ".write": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid",
+          "$round": {
+            "$uid": {
+              ".read": "auth != null && auth.uid === $uid",
+              ".write": "auth != null && auth.uid === $uid && root.child('games/' + $code + '/players/' + auth.uid).exists()",
+              ".validate": "newData.isString() && newData.val().length <= 280"
+            }
+          }
+        },
+        "rejoin": {
+          ".read": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid",
+          ".write": "auth != null && root.child('games/' + $code + '/meta/teacher').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            "$rid": {
+              ".write": "auth != null && auth.uid === $uid && !data.exists()",
+              ".validate": "newData.hasChildren(['first', 'initial', 'pin'])"
+            }
+          }
+        }
+      }
+    },
+    "keys": {
+      "$code": {
+        "$key": {
+          ".write": "auth != null && !data.exists() && root.child('games/' + $code + '/meta/teacher').val() === auth.uid && !root.child('keys/' + $code).exists()"
+        }
+      }
+    },
+    "claims": {
+      "$code": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        }
+      }
+    }
+  }
+}
