@@ -1,18 +1,10 @@
-// ============================================================
-//  PASTE YOUR FIREBASE SETTINGS HERE  (see SETUP.md, Part 2)
-//  Leave as null to run in Demo mode (works in several tabs
-//  on ONE computer only: handy for trying the game out).
-// ============================================================
-window.SSX_FIREBASE_CONFIG = null;
-
-/* It will look something like this:
+// Firebase settings for the SSX game
 window.SSX_FIREBASE_CONFIG = {
-  apiKey: "AIza....",
+  apiKey: "AIzaSyA9cjlM96qQNFzDavHNnaxsrgCnSi_KgA0",
   authDomain: "ssx-game.firebaseapp.com",
   databaseURL: "https://ssx-game-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "ssx-game",
-  storageBucket: "ssx-game.appspot.com",
-  messagingSenderId: "1234567890",
-  appId: "1:1234567890:web:abc123"
+  storageBucket: "ssx-game.firebasestorage.app",
+  messagingSenderId: "760000055147",
+  appId: "1:760000055147:web:8e2e3b3cc0f033ad546e2e"
 };
-*/
