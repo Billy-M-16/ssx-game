@@ -2298,11 +2298,14 @@ details.more summary { cursor: pointer; font-weight: 650; color: var(--navy-800)
         <div class="card-h"><h2>Start a new game</h2></div>
         <div class="section-title">Game length</div>
         <div class="grid cols-3" id="presets">
-          ${Object.entries(PRESETS).map(([k, p]) => `<button class="preset ${k === "lesson" ? "on" : ""}" data-preset="${k}"><b>${p.label}</b><span class="small muted">${p.desc}</span><div class="tiny" style="margin-top:6px">${p.rounds} rounds \xB7 ${p.timer}s trading (adjustable)</div></button>`).join("")}
+          ${Object.entries(PRESETS).map(([k, p]) => `<button class="preset ${k === "lesson" ? "on" : ""}" data-preset="${k}"><b>${p.label}</b><span class="small muted">${p.desc}</span><div class="tiny" style="margin-top:6px">starts at ${p.rounds} rounds \xB7 ${p.timer}s</div></button>`).join("")}
         </div>
         <div style="height:16px"></div>
         <div class="grid cols-2">
           <div class="field"><label>Market name</label><input class="input" id="sName" value="${esc(s.marketName)}" maxlength="40"></div>
+          <div class="field"><label>Number of rounds: <b id="sRoundsLbl" style="color:var(--text)">${s.rounds}</b></label>
+            <input type="range" id="sRounds" min="2" max="40" step="1" value="${s.rounds}" style="width:100%;accent-color:var(--gold-600)">
+            <span class="tiny muted">2 to 40. You can add or remove rounds during the game, or end it early.</span></div>
           <div class="field"><label>Trading time per round: <b id="sTimerLbl" style="color:var(--text)">${fmtSecs(s.timer)}</b></label>
             <input type="range" id="sTimer" min="15" max="300" step="15" value="${s.timer}" style="width:100%;accent-color:var(--gold-600)">
             <span class="tiny muted">15 seconds to 5 minutes. You can change it between rounds too.</span></div>
@@ -2312,7 +2315,6 @@ details.more summary { cursor: pointer; font-weight: 650; color: var(--navy-800)
         </div>
         <details class="more" style="margin-top:14px"><summary>More settings</summary>
           <div class="grid cols-3" style="margin-top:10px">
-            <div class="field"><label>Rounds</label><input class="input" id="sRounds" type="number" min="2" max="40" value="${s.rounds}"></div>
             <div class="field"><label>Teaching moments</label><select class="input" id="sTeach"><option value="light">Light: a few concept cards</option><option value="standard" selected>Standard</option><option value="deep">Deep: every round + trade journal</option></select></div>
             <div class="field"><label>Starting cash ($)</label><input class="input" id="sCash" type="number" min="100" step="100" value="${s.startCash}"></div>
             <div class="field"><label>Starting share price ($)</label><input class="input" id="sPrice" type="number" min="1" step="1" value="${s.startPrice}"></div>
@@ -2359,12 +2361,15 @@ details.more summary { cursor: pointer; font-weight: 650; color: var(--navy-800)
       b.classList.add("on");
       const p = PRESETS[b.dataset.preset];
       $("#sRounds").value = p.rounds;
+      rl();
       $("#sTimer").value = p.timer;
       tl();
       $("#sTeach").value = p.teaching;
     });
     const tl = () => $("#sTimerLbl").textContent = fmtSecs($("#sTimer").value);
     $("#sTimer").oninput = tl;
+    const rl = () => $("#sRoundsLbl").textContent = $("#sRounds").value;
+    $("#sRounds").oninput = rl;
     $$("[data-resume]").forEach((b) => b.onclick = () => resume(b.dataset.resume));
     $("#rBtn").onclick = () => resume($("#rCode").value.trim().toUpperCase(), $("#rKey").value.trim().toUpperCase());
     $("#createBtn").onclick = () => {
@@ -2651,6 +2656,15 @@ details.more summary { cursor: pointer; font-weight: 650; color: var(--navy-800)
     await be.update(`games/${code}`, { "private/settings/timer": priv.settings.timer, "public/settings/timer": priv.settings.timer });
     render();
   }
+  async function setRounds(n) {
+    const min = Math.max(1, pub.round);
+    priv.settings.rounds = Math.max(min, Math.min(40, n));
+    await be.update(`games/${code}`, { "private/settings/rounds": priv.settings.rounds, "public/settings/rounds": priv.settings.rounds });
+    render();
+  }
+  var roundsControl = () => `<div class="card"><div class="row between"><b>${icon("history", 16)} Rounds in this game</b>
+  <div class="row" style="gap:6px"><button class="btn sm ghost" data-rounds="-1">\u22121</button><b class="num" style="min-width:86px;text-align:center">${priv.settings.rounds} rounds</b><button class="btn sm ghost" data-rounds="1">+1</button></div></div></div>`;
+  var endEarly = () => `<button class="btn ghost block" data-act="finish">${icon("trophy", 16)} End game now and show results</button>`;
   var timerControl = (label) => `<div class="card"><div class="row between"><b>${icon("clock", 16)} ${label}</b>
   <div class="row" style="gap:6px"><button class="btn sm ghost" data-timer="-15">\u221215s</button><b class="num" style="min-width:86px;text-align:center">${fmtSecs(priv.settings.timer)}</b><button class="btn sm ghost" data-timer="15">+15s</button></div></div></div>`;
   async function reveal() {
@@ -2837,7 +2851,6 @@ details.more summary { cursor: pointer; font-weight: 650; color: var(--navy-800)
       <div class="card">
         <h3 style="margin-bottom:10px">Game settings</h3>
         <div class="kv">
-          <span>Length</span><b>${priv.settings.rounds} rounds</b>
           <span>News</span><b>${cap(priv.settings.difficulty)}</b>
           <span>Teaching moments</span><b>${cap(priv.settings.teaching)}</b>
           <span>Starting cash</span><b>${money0(priv.settings.startCash)}</b>
@@ -2846,6 +2859,7 @@ details.more summary { cursor: pointer; font-weight: 650; color: var(--navy-800)
           <span>Prediction bonus</span><b>${priv.settings.predictions ? money0(priv.settings.predictionBonus) : "Off"}</b>
         </div>
       </div>
+      ${roundsControl()}
       ${timerControl("Trading time")}
       <button class="btn gold lg block" data-act="start">${icon("chart")} Open round 1</button>
       <p class="small muted" style="margin:0">Students can still join after the game starts. They begin with the starting cash.</p>
@@ -2875,8 +2889,9 @@ details.more summary { cursor: pointer; font-weight: 650; color: var(--navy-800)
           <li>Ask what a stat like the OCR or oil futures might mean.</li>
           ${priv.settings.predictions ? `<li>Remind students to <b>predict the top riser</b> (${money0(priv.settings.predictionBonus)} bonus).</li>` : ""}
         </ul></div>
+      ${roundsControl()}
       ${timerControl("Trading time (next rounds)")}
-      ${pub.round > 0 ? '<button class="btn ghost sm" data-act="finish">End game early</button>' : ""}
+      ${endEarly()}
     </div>
   </div>`;
   }
@@ -2912,7 +2927,7 @@ details.more summary { cursor: pointer; font-weight: 650; color: var(--navy-800)
       </div>
     </div>
     <div class="stack">
-      ${last ? `<button class="btn gold lg block" data-act="finish">${icon("trophy")} Finish and show results</button>` : `<button class="btn gold lg block" data-act="start">Open round ${pub.round + 1} \u2192</button>${timerControl("Next round's trading time")}`}
+      ${last ? `<button class="btn gold lg block" data-act="finish">${icon("trophy")} Finish and show results</button>${roundsControl()}` : `<button class="btn gold lg block" data-act="start">Open round ${pub.round + 1} \u2192</button>${roundsControl()}${timerControl("Next round's trading time")}${endEarly()}`}
       ${res.prompt ? `<div class="prompt"><div class="eyebrow">${icon("chat", 13)} Pause and discuss</div><p>${esc(res.prompt)}</p></div>` : ""}
       ${(res.concepts || []).map(conceptCard).join("")}
       ${s.predictions ? `<div class="card"><div class="row between"><b>${icon("target", 16)} Predictions</b><span class="chip up">${res.predictions?.hits || 0} correct</span></div><div class="small muted" style="margin-top:6px">${res.predictions?.count || 0} students predicted. The top riser was <b>${top.name}</b>.</div></div>` : ""}
@@ -2973,6 +2988,7 @@ details.more summary { cursor: pointer; font-weight: 650; color: var(--navy-800)
         });
       }
     });
+    $$("[data-rounds]").forEach((b) => b.onclick = () => setRounds(priv.settings.rounds + Number(b.dataset.rounds)));
     $$("[data-timer]").forEach((b) => b.onclick = () => setTimer(priv.settings.timer + Number(b.dataset.timer)));
     $$("[data-kick]").forEach((b) => b.onclick = () => kick(b.dataset.kick));
     $$("[data-tab]").forEach((b) => b.onclick = () => {
