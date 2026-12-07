@@ -1545,6 +1545,7 @@ details.more summary { cursor: pointer; font-weight: 650; color: var(--navy-800)
     code = c;
     const meta = await be.get(G("meta")).catch(() => null);
     if (!meta) return renderCodeEntry(`No game found with code ${c}.`);
+    if (!await be.get(G("public/phase")).catch(() => null)) return renderCodeEntry(`Game ${c} has been closed by your teacher.`);
     const u = new URL(location.href);
     u.searchParams.set("code", c);
     history.replaceState(null, "", u);

@@ -2329,7 +2329,9 @@ details.more summary { cursor: pointer; font-weight: 650; color: var(--navy-800)
       <div class="stack">
         <div class="card">
           <div class="card-h"><h3>${icon("history")} Continue a game</h3></div>
-          ${games.length ? games.map((g) => `<div class="row between" style="padding:8px 0;border-top:1px solid #eef1f6"><div><b class="num">${g.code}</b> <span class="muted small">${esc(g.name)} \xB7 ${new Date(g.created).toLocaleDateString("en-NZ")}</span></div><button class="btn sm ghost" data-resume="${g.code}">Open</button></div>`).join("") : '<div class="muted small">Games you create on this computer show up here.</div>'}
+          ${games.length ? games.map((g) => `<div class="row between" style="padding:8px 0;border-top:1px solid #eef1f6;flex-wrap:nowrap"><div style="min-width:0"><b class="num">${g.code}</b> <span class="muted small">${esc(g.name)} \xB7 ${new Date(g.created).toLocaleDateString("en-NZ")}</span><div class="tiny muted" data-status="${g.code}">&nbsp;</div></div>
+            <div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm ghost" data-resume="${g.code}">Open</button><button class="btn sm ghost" data-del="${g.code}" title="Delete this game" style="color:var(--down)">Delete</button></div></div>`).join("") : '<div class="muted small">Games you create on this computer show up here.</div>'}
+          ${games.length > 1 ? '<button class="btn sm ghost" id="delFinished" style="margin-top:10px">Delete all finished games</button>' : ""}
           <details class="more" style="margin-top:10px"><summary>On a different computer?</summary>
             <div class="field" style="margin-top:8px"><label>Game code</label><input class="input" id="rCode" maxlength="5" placeholder="ABCDE"></div>
             <div class="field" style="margin-top:8px"><label>Teacher resume key</label><input class="input" id="rKey" maxlength="12" placeholder="XXXX-XXXX"></div>
@@ -2371,6 +2373,31 @@ details.more summary { cursor: pointer; font-weight: 650; color: var(--navy-800)
     const rl = () => $("#sRoundsLbl").textContent = $("#sRounds").value;
     $("#sRounds").oninput = rl;
     $$("[data-resume]").forEach((b) => b.onclick = () => resume(b.dataset.resume));
+    $$("[data-del]").forEach((b) => b.onclick = async () => {
+      if (!confirm(`Delete game ${b.dataset.del}? All students, trades and results in it will be removed. This can't be undone.`)) return;
+      await deleteGame(b.dataset.del);
+      toast(`Game ${b.dataset.del} deleted`, "ok");
+      renderHome();
+    });
+    const gameStatus = {};
+    games.forEach(async (g) => {
+      try {
+        const [ph, r, n] = await Promise.all([be.get(`games/${g.code}/public/phase`), be.get(`games/${g.code}/public/round`), be.get(`games/${g.code}/public/settings/rounds`)]);
+        gameStatus[g.code] = ph;
+        const el = $(`[data-status="${g.code}"]`);
+        if (el) el.textContent = !ph ? "No longer available" : ph === "ended" ? "Finished" : ph === "lobby" ? "Not started" : `In progress: round ${r} of ${n}`;
+      } catch (e) {
+      }
+    });
+    const df = $("#delFinished");
+    if (df) df.onclick = async () => {
+      const done = games.filter((g) => gameStatus[g.code] === "ended" || gameStatus[g.code] === null);
+      if (!done.length) return toast("No finished games to delete.");
+      if (!confirm(`Delete ${done.length} finished game(s)? This can't be undone.`)) return;
+      for (const g of done) await deleteGame(g.code);
+      toast(`${done.length} game(s) deleted`, "ok");
+      renderHome();
+    };
     $("#rBtn").onclick = () => resume($("#rCode").value.trim().toUpperCase(), $("#rKey").value.trim().toUpperCase());
     $("#createBtn").onclick = () => {
       const preset = $("#presets .on").dataset.preset;
@@ -2405,6 +2432,20 @@ details.more summary { cursor: pointer; font-weight: 650; color: var(--navy-800)
     const m = Math.floor(v / 60), x = v % 60;
     return m ? `${m} min${x ? ` ${x}s` : ""}` : `${x} seconds`;
   };
+  async function deleteGame(c) {
+    try {
+      const meta = await be.get(`games/${c}/meta`);
+      if (be.mode === "demo") await be.remove(`games/${c}`);
+      else if (meta && meta.teacher === uid2) {
+        const wipe = {};
+        ["public", "private", "players", "joins", "orders", "predictions", "journal", "rejoin"].forEach((k) => wipe[k] = null);
+        await be.update(`games/${c}`, wipe);
+      }
+    } catch (e) {
+      console.warn("delete failed", e);
+    }
+    saveMyGames(myGames().filter((g) => g.code !== c));
+  }
   var clampInt = (v, a, b, d) => {
     const n = parseInt(v, 10);
     return isNaN(n) ? d : Math.max(a, Math.min(b, n));
